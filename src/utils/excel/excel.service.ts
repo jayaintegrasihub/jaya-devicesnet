@@ -8,7 +8,7 @@ export class ExcelService {
     worksheetName: string,
     columns: Partial<ExcelJS.Column>[],
     data: Array<any>,
-    timezone: string,
+    timezone?: string,
   ): Promise<ExcelJS.Buffer> {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet(worksheetName);

@@ -489,10 +489,10 @@ export class TelemetryService {
 
   async reportCompleteness(
     tenantId: string,
-    type: string,
+    type: string | undefined,
     startTime: string,
     endTime: string,
-    timezone: string,
+    timezone?: string,
   ) {
     const tenant = await this.tenantsService.findOne({ id: tenantId });
 
@@ -553,7 +553,7 @@ export class TelemetryService {
     serialNumber: string,
     startTime: string,
     endTime: string,
-    timezone: string,
+    timezone?: string,
   ) {
     const [gatewayResult, nodeResult] = await Promise.allSettled([
       this.gatewaysService.findOneWithSerialNumber({ serialNumber }),

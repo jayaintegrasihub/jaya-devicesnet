@@ -1,0 +1,62 @@
+# Generates the OpenAPI documents from the code and checks them, so a route
+# cannot be merged without a tag, a summary, a documented response and a
+# documented security requirement, and so the generated spec is always valid
+# OpenAPI 3.0.
+#
+# No database, broker or InfluxDB is needed: the documents are built from the
+# route table (`NestFactory.create(AppModule, { preview: true })`).
+
+name: OpenAPI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'prisma/schema.prisma'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'nest-cli.json'
+      - '.github/workflows/openapi.yml'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openapi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  openapi:
+    name: Generate and check the spec
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+
+      - run: npm ci
+
+      # The controllers import the generated Prisma client.
+      - run: npx prisma generate
+
+      - name: Generate the spec and check it
+        run: npm run openapi:check
+
+      # The frontend can generate a typed API client from these.
+      - name: Upload the generated spec
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: |
+            openapi.json
+            openapi.integration.json
+          if-no-files-found: ignore
