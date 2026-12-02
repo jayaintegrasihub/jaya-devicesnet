@@ -10,23 +10,29 @@ import {
   Patch,
   Post,
   Query,
-  UseGuards,
   UseInterceptors,
   UsePipes,
 } from '@nestjs/common';
 import { ApiKeysService } from './api-keys.service';
 import { ZodValidationPipe } from '@anatine/zod-nestjs';
 import { RequestLogs } from 'src/request-logs/request-logs.decorator';
-import { AccessTokenGuard } from 'src/auth/guards/access-token.guard';
 import { CreateApiKeysDto } from './dto/create-api-keys.dto';
 import { UpdateApiKeysDto } from './dto/update-api-keys.dto';
 import { ApiKeysEntity } from './entity/api-keys-entity';
-import { ApiKeysGuard } from './guards/api-keys.guard';
-import { RoleGuard } from 'src/role/guards/role.guard';
 import { Role } from 'src/enums/role.enum';
-import { Roles } from 'src/role/decorator/roles.decorator';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiKeyAuth, JwtAuth } from 'src/swagger/decorators/auth.decorators';
+import {
+  ApiErrors,
+  ApiFilterQueries,
+  ApiSuccessData,
+  ApiSuccessEmpty,
+} from 'src/swagger/decorators/response.decorators';
+import { TAGS } from 'src/swagger/swagger.constants';
+import { ApiKeyCreatedEntity } from './entity/api-keys-entity';
 
 @Controller('api-keys')
+@ApiTags(TAGS.API_KEYS)
 @UsePipes(ZodValidationPipe)
 @UseInterceptors(ClassSerializerInterceptor)
 export class ApiKeysController {
@@ -35,8 +41,14 @@ export class ApiKeysController {
   @Get('/')
   @RequestLogs('getAllApiKeys')
   @HttpCode(HttpStatus.OK)
-  @Roles(Role.ADMIN)
-  @UseGuards(AccessTokenGuard, RoleGuard)
+  @JwtAuth(Role.ADMIN)
+  @ApiOperation({
+    summary: 'List API keys',
+    description:
+      'The keys themselves are never returned. Query parameters are exact-match filters.',
+  })
+  @ApiSuccessData({ apiKeys: [ApiKeysEntity] })
+  @ApiFilterQueries('username')
   async findAll(@Query() params: any) {
     const apikeys = await this.apiKeysService.findAll({ where: params });
     const apiKeysEntity = apikeys.map(
@@ -52,8 +64,10 @@ export class ApiKeysController {
   @Get('/:id')
   @RequestLogs('getApiKey')
   @HttpCode(HttpStatus.OK)
-  @Roles(Role.ADMIN)
-  @UseGuards(AccessTokenGuard, RoleGuard)
+  @JwtAuth(Role.ADMIN)
+  @ApiOperation({ summary: 'Get an API key' })
+  @ApiSuccessData({ apiKey: ApiKeysEntity })
+  @ApiErrors(404)
   async findOne(@Param('id') id: string) {
     const apiKey = await this.apiKeysService.findOne({ id });
     const apiKeyEntity = new ApiKeysEntity(apiKey);
@@ -66,8 +80,14 @@ export class ApiKeysController {
   @Post('/')
   @RequestLogs('postApiKeys')
   @HttpCode(HttpStatus.OK)
-  @Roles(Role.ADMIN)
-  @UseGuards(AccessTokenGuard, RoleGuard)
+  @JwtAuth(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Create an API key',
+    description:
+      'Generates a signing secret, signs the key and stores it. This response is the only time the key is shown.',
+  })
+  @ApiSuccessData({ apiKey: ApiKeyCreatedEntity })
+  @ApiErrors(400, 409)
   async create(@Body() data: CreateApiKeysDto) {
     const expiresIn = this.apiKeysService.convertDatesTotDaysFormat(
       new Date(data.expiresAt),
@@ -96,8 +116,14 @@ export class ApiKeysController {
   @Patch('/:id')
   @RequestLogs('patchApiKeys')
   @HttpCode(HttpStatus.OK)
-  @Roles(Role.ADMIN)
-  @UseGuards(AccessTokenGuard, RoleGuard)
+  @JwtAuth(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Update an API key',
+    description:
+      'Enables or disables the key, or changes its description. The key is not re-issued, so changing `expiresAt` does not extend it.',
+  })
+  @ApiSuccessData({ api: ApiKeysEntity })
+  @ApiErrors(400, 404)
   async update(@Param('id') id: string, @Body() data: UpdateApiKeysDto) {
     const apikeys = await this.apiKeysService.update({
       where: { id },
@@ -113,8 +139,10 @@ export class ApiKeysController {
   @Delete('/:id')
   @RequestLogs('deleteApiKeys')
   @HttpCode(HttpStatus.OK)
-  @Roles(Role.ADMIN)
-  @UseGuards(AccessTokenGuard, RoleGuard)
+  @JwtAuth(Role.ADMIN)
+  @ApiOperation({ summary: 'Delete an API key' })
+  @ApiSuccessEmpty()
+  @ApiErrors(404)
   async delete(@Param('id') id: string) {
     await this.apiKeysService.delete({ id });
     return {
@@ -126,7 +154,13 @@ export class ApiKeysController {
   @Get('/test/test')
   @RequestLogs('testApiKeys')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(ApiKeysGuard)
+  @ApiKeyAuth()
+  @ApiOperation({
+    summary: 'Test an API key',
+    description:
+      'Succeeds when the `api-key` header holds a valid, enabled key.',
+  })
+  @ApiSuccessEmpty()
   test() {
     return {
       status: 'success',

@@ -127,19 +127,19 @@ describe('telemetryController', () => {
     };
 
     it('should return status success with last data RS', async () => {
-      const field = 'RS';
+      const query = { fields: 'RS' };
       const params = {
         serialNumber: 'MMA24DCC3E2DCCC',
       };
       jest.spyOn(telemetryService, 'findLast').mockResolvedValue(telemetry);
 
       const result = await telemetryController.findLast(
-        field,
+        query,
         params.serialNumber,
       );
 
       expect(telemetryService.findLast).toHaveBeenCalledWith(
-        field,
+        query,
         params.serialNumber,
       );
 
@@ -155,7 +155,7 @@ describe('telemetryController', () => {
 
     it('should return status success with history data RS', async () => {
       const query = {
-        field: 'RS',
+        fields: 'RS',
         startTime: '2024-07-09T03:00:00.000Z',
         endTime: '2024-07-09T03:15:00.000Z',
       };
@@ -232,6 +232,7 @@ describe('telemetryController', () => {
       const tenant = 'tenant-test';
       const query = {
         type: 'rantai',
+        field: 'RS',
         startTime: '2024-07-09T03:00:00.000Z',
         endTime: '2024-07-09T03:15:00.000Z',
       };
@@ -245,6 +246,7 @@ describe('telemetryController', () => {
         query.endTime,
         tenant,
         query.type,
+        query.field,
       );
       expect(result).toEqual(expectedResponse);
     });

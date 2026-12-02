@@ -1,5 +1,33 @@
 # Jaya Water Monitoring API Document
 
+## Interactive documentation (Swagger / OpenAPI)
+
+The API describes itself. When enabled it serves Swagger UI with every endpoint, its parameters, request bodies, responses and the authentication it needs:
+
+| URL | Contents |
+| --- | --- |
+| `/docs` | The full API, for people who work on the platform. |
+| `/docs-integration` | Only what an **API key** can call, for integrators and devices. |
+| `/docs-json`, `/docs-yaml`, `/docs-integration-json`, `/docs-integration-yaml` | The raw OpenAPI documents (for client generators). |
+
+The docs are **off by default** and are always protected with HTTP basic auth. Set these environment variables to turn them on:
+
+| Variable | Meaning |
+| --- | --- |
+| `SWAGGER_ENABLED` | `true` to serve the docs. |
+| `SWAGGER_USER`, `SWAGGER_PASSWORD` | Login for the full docs. It also opens `/docs-integration`. Required when enabled: without them nothing is served and an error is logged. |
+| `SWAGGER_INTEGRATION_USER`, `SWAGGER_INTEGRATION_PASSWORD` | Optional second login that opens **only** `/docs-integration`, so it can be shared with integrators. |
+
+Serve the API over HTTPS when you enable this: basic auth sends the password with every request.
+
+### Keeping the docs correct
+
+- Use the decorators in `src/swagger/decorators/` on every route instead of `@UseGuards`: `@JwtAuth(Role.ADMIN)`, `@JwtAuth()`, `@ApiKeyAuth()`, `@JwtOrApiKeyAuth()`, `@RefreshTokenAuth()`. Each one installs the guard **and** documents it.
+- Describe the route with `@ApiOperation({ summary })` and its result with `@ApiSuccessData({ ... })`, `@ApiSuccessEmpty()`, `@ApiRawResponse(...)` or `@ApiSseResponse(...)`; list the failures with `@ApiErrors(400, 404)`.
+- Request bodies and query strings are documented from their Zod DTOs (`createZodDto`). Add `.describe("...")` to a field to document it.
+- `npm run openapi:check` builds the spec without needing any service and fails if a route has no tag, summary, success schema or security requirement, or if the document is not valid OpenAPI 3.0. CI runs it on every pull request. `npm run openapi:generate` just writes `openapi.json` and `openapi.integration.json` (git-ignored).
+- A route that is meant to be public must be listed in `src/swagger/public-operations.ts`.
+
 ## Get Last Data 
   **GET** ```{{url}}telemetry/last/:serialNumber```
 

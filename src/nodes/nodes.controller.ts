@@ -10,24 +10,30 @@ import {
   Patch,
   Post,
   Query,
-  UseGuards,
   UseInterceptors,
   UsePipes,
 } from '@nestjs/common';
 import { NodesService } from './nodes.service';
-import { AccessTokenGuard } from 'src/auth/guards/access-token.guard';
 import { NodesEntity } from './entity/node.entity';
 import { CreateNodeDto } from './dto/create-node.dto';
 import { UpdateNodeDto } from './dto/update-node.dto';
 import { ZodValidationPipe } from '@anatine/zod-nestjs';
 import { Prisma } from '@prisma/client';
 import { RequestLogs } from 'src/request-logs/request-logs.decorator';
-import { ApiKeysGuard } from 'src/api-keys/guards/api-keys.guard';
-import { RoleGuard } from 'src/role/guards/role.guard';
 import { Role } from 'src/enums/role.enum';
-import { Roles } from 'src/role/decorator/roles.decorator';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiKeyAuth, JwtAuth } from 'src/swagger/decorators/auth.decorators';
+import {
+  ApiErrors,
+  ApiFilterQueries,
+  ApiSuccessData,
+  ApiSuccessEmpty,
+  extended,
+} from 'src/swagger/decorators/response.decorators';
+import { TAGS } from 'src/swagger/swagger.constants';
 
 @Controller('nodes')
+@ApiTags(TAGS.NODES)
 @UsePipes(ZodValidationPipe)
 @UseInterceptors(ClassSerializerInterceptor)
 export class NodesController {
@@ -36,7 +42,13 @@ export class NodesController {
   @Get('/')
   @RequestLogs('getAllNodes')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(AccessTokenGuard)
+  @JwtAuth()
+  @ApiOperation({
+    summary: 'List nodes',
+    description: 'Query parameters are exact-match filters.',
+  })
+  @ApiSuccessData({ nodes: [NodesEntity] })
+  @ApiFilterQueries('alias', 'serialNumber', 'type', 'tenantId')
   async findAll(@Query() params: any) {
     const nodes = await this.nodesService.findAll({ where: params });
     const nodesEntity = nodes.map((node) => new NodesEntity(node));
@@ -49,7 +61,23 @@ export class NodesController {
   @Get('/alias/:alias')
   // @RequestLogs('getAllNodes')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(ApiKeysGuard)
+  @ApiKeyAuth()
+  @ApiOperation({
+    summary: 'Get a node by alias',
+    description:
+      'Returns the node with `meta`: the gateway it was last seen through and when (searching the last 400 days).',
+  })
+  @ApiSuccessData({
+    node: extended(NodesEntity, {
+      meta: {
+        type: 'object',
+        additionalProperties: true,
+        description:
+          'Last-seen gateway and time. Empty if the node has never reported.',
+      },
+    }),
+  })
+  @ApiErrors(404)
   async findByAlias(@Param('alias') alias: string) {
     const node = await this.nodesService.findByAlias(alias);
     return {
@@ -61,8 +89,10 @@ export class NodesController {
   @Get('/:id')
   @RequestLogs('getNode')
   @HttpCode(HttpStatus.OK)
-  @Roles(Role.ADMIN)
-  @UseGuards(AccessTokenGuard, RoleGuard)
+  @JwtAuth(Role.ADMIN)
+  @ApiOperation({ summary: 'Get a node' })
+  @ApiSuccessData({ node: NodesEntity })
+  @ApiErrors(404)
   async findOne(@Param('id') id: string) {
     const Node = await this.nodesService.findOne({ id });
     const NodeEntity = new NodesEntity(Node);
@@ -75,8 +105,10 @@ export class NodesController {
   @Post('/')
   @RequestLogs('postNode')
   @HttpCode(HttpStatus.OK)
-  @Roles(Role.ADMIN)
-  @UseGuards(AccessTokenGuard, RoleGuard)
+  @JwtAuth(Role.ADMIN)
+  @ApiOperation({ summary: 'Register a node' })
+  @ApiSuccessData({ node: NodesEntity })
+  @ApiErrors(400, 409)
   async create(@Body() data: CreateNodeDto) {
     const Node = await this.nodesService.create(
       data as Prisma.NodesCreateInput,
@@ -91,8 +123,13 @@ export class NodesController {
   @Patch('/:id')
   @RequestLogs('patchNode')
   @HttpCode(HttpStatus.OK)
-  @Roles(Role.ADMIN)
-  @UseGuards(AccessTokenGuard, RoleGuard)
+  @JwtAuth(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Update a node',
+    description: 'The serial number cannot be changed.',
+  })
+  @ApiSuccessData({ node: NodesEntity })
+  @ApiErrors(400, 404, 409)
   async update(@Param('id') id: string, @Body() data: UpdateNodeDto) {
     const node = await this.nodesService.update({
       where: { id },
@@ -108,8 +145,10 @@ export class NodesController {
   @Delete('/:id')
   @RequestLogs('deleteNode')
   @HttpCode(HttpStatus.OK)
-  @Roles(Role.ADMIN)
-  @UseGuards(AccessTokenGuard, RoleGuard)
+  @JwtAuth(Role.ADMIN)
+  @ApiOperation({ summary: 'Delete a node' })
+  @ApiSuccessEmpty()
+  @ApiErrors(404)
   async delete(@Param('id') id: string) {
     await this.nodesService.delete({ id });
     return {

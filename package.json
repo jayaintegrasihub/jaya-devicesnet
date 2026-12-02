@@ -17,7 +17,9 @@
     "test:watch": "jest --watch --detectOpenHandles",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "openapi:generate": "nest build && node dist/swagger/generate-openapi.js",
+    "openapi:check": "nest build && node dist/swagger/generate-openapi.js --check"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
@@ -34,6 +36,7 @@
     "@nestjs/jwt": "^10.2.0",
     "@nestjs/microservices": "^10.3.1",
     "@nestjs/platform-express": "^10.0.0",
+    "@nestjs/swagger": "^7.3.1",
     "@prisma/client": "^5.7.1",
     "bcrypt": "^5.1.1",
     "cache-manager": "^5.3.2",
@@ -52,6 +55,7 @@
     "zod": "^3.22.4"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "^10.1.1",
     "@nestjs/cli": "^10.0.0",
     "@nestjs/schematics": "^10.0.0",
     "@nestjs/testing": "^10.0.0",
